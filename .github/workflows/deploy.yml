@@ -1,0 +1,33 @@
+name: Deploy QuestProof to Forge
+on:
+  workflow_dispatch:
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Forge login, register, lint, deploy, install
+        env:
+          FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+          FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+        run: |
+          npx forge settings set usage-analytics false --non-interactive
+          printf '%s' "$FORGE_API_TOKEN" | npx forge login --email "$FORGE_EMAIL" --read-token --non-interactive
+          npx forge whoami --non-interactive
+          if grep -q '00000000-0000-0000-0000-000000000000' manifest.yml; then
+            npx forge register "QuestProof for Jira" --personal --accept-terms --non-interactive
+          fi
+          grep -A2 '^app:' manifest.yml
+          npx forge lint --non-interactive
+          npx forge deploy --non-interactive
+          npx forge install --site qipoalter.atlassian.net --product Jira --confirm-scopes --non-interactive
+      - name: Save registered manifest (app id)
+        uses: actions/upload-artifact@v4
+        with:
+          name: manifest-registered
+          path: manifest.yml
