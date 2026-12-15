@@ -1,5 +1,9 @@
-import Resolver from "@forge/resolver";
-import api, { fetch, route } from "@forge/api";
+import ResolverModule from "@forge/resolver";
+import apiModule, { fetch, route } from "@forge/api";
+
+// Forge bundler CJS interop: default export may arrive wrapped.
+const Resolver = ResolverModule.default ?? ResolverModule;
+const api = apiModule.default ?? apiModule;
 import { analyzeText, toMarkdown } from "./lib/analyze.js";
 import { htmlToText, htmlTitle, validateQuestUrl } from "./lib/html.js";
 import { checkQuestText } from "./lib/rovo.js";
