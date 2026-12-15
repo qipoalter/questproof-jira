@@ -122,7 +122,7 @@ export function flagRisks(text, quests) {
   return pageFlags;
 }
 
-export function score(quests, pageFlags) {
+export function score(quests, pageFlags, policy = "free-only") {
   const doable = quests.filter((q) => q.verdict === "do");
   const caution = quests.filter((q) => q.verdict === "caution");
   const skip = quests.filter((q) => q.verdict === "skip");
@@ -142,6 +142,12 @@ export function score(quests, pageFlags) {
   } else if (highFlags.length > 0 && doable.length < quests.length / 2) {
     verdict = "SKIP";
     reason = `Page-level trap detected (${highFlags.map((f) => f.label).join(", ")}) and fewer than half the quests are clean.`;
+  } else if (policy === "strict" && pageFlags.some((f) => f.status === "detected")) {
+    verdict = "SKIP";
+    reason = "Strict team policy: any detected trap flag fails the page, even when some tasks are clean.";
+  } else if (policy === "balanced" && highFlags.length === 0) {
+    verdict = caution.length ? "CAUTION" : "GO";
+    reason = caution.length ? "Balanced policy: no high-severity trap; review caution tasks before committing." : "Balanced policy: no trap detected in the page text.";
   } else if (highFlags.length > 0 || caution.length > doable.length) {
     verdict = "CAUTION";
     reason = "Some quests are clean, but trap flags are present. Do only the checklist below, skip the flagged quests.";
@@ -178,7 +184,7 @@ export function deadlineMentions(text) {
 export function analyzeText(text, meta = {}) {
   const quests = extractQuests(text);
   const pageFlags = flagRisks(text, quests);
-  const s = score(quests, pageFlags);
+  const s = score(quests, pageFlags, meta.policy || "free-only");
   const checklist = quests.filter((q) => q.verdict === "do")
     .sort((a, b) => a.estMinutes - b.estMinutes);
   const skipped = quests.filter((q) => q.verdict !== "do");
