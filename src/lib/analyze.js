@@ -27,6 +27,14 @@ const RISK_PATTERNS = [
     re: /\b(bank statements?|tax (?:id|identification)|company registration (?:documents?|certificate)|utility bill|proof of address|upload your (?:passport|id|documents?))\b/i },
   { id: "subscription-trap", label: "Subscription / card trap", severity: "medium",
     re: /\b(auto[- ]?renew|card required (?:for|to start)|free trial.*(?:card|payment)|cancel anytime.*(?:fee|charge)|recurring (?:charge|billing))\b/i },
+  { id: "credential-request", label: "Password / credential request", severity: "high",
+    re: /\b(enter your (?:password|pin|otp|verification code)|share your (?:password|otp|code)|login with your (?:bank|email) password|send (?:us )?your (?:password|otp|code))\b/i },
+  { id: "wallet-permission", label: "Broad wallet permission", severity: "high",
+    re: /\b(approve (?:unlimited|spending|all tokens?)|unlimited (?:approval|allowance|spending)|set approval for all|sign (?:a )?blank|permit2|delegate (?:your )?wallet)\b/i },
+  { id: "data-collection", label: "Personal data collection", severity: "medium",
+    re: /\b(collect (?:your )?personal (?:data|information)|share your data with (?:partners|third parties)|sell (?:your )?data|track(?:ing)? (?:cookies|pixels)|access your (?:contacts|files|photos|location))\b/i },
+  { id: "permission-request", label: "Device permission request", severity: "medium",
+    re: /\b(allow (?:access to )?(?:your )?(?:camera|microphone|contacts|files|location|notifications)|enable (?:camera|microphone|location) access|grant (?:all )?permissions?)\b/i },
   { id: "download-risk", label: "Risky download", severity: "medium",
     re: /\b(download (?:the|our) (?:apk|app|extension|software)|install (?:the|our) (?:apk|extension|app)|\.apk\b|\.exe\b|sideload)\b/i },
 ];
@@ -175,6 +183,26 @@ export function moneyAtRisk(quests) {
   return [...new Set(amounts)].slice(0, 8);
 }
 
+// How does this page want you to connect, and what could it take?
+export function connectionProfile(text) {
+  const lines = cleanLines(text);
+  const find = (re) => lines.find((l) => re.test(l)) || null;
+  const methods = [];
+  const checks = [
+    ["Google sign-in", /\b(continue|sign in|log ?in) with google\b/i],
+    ["Apple sign-in", /\b(continue|sign in|log ?in) with apple\b/i],
+    ["Email + password", /\b(create (?:an )?account|sign up) with (?:your )?email|email and password\b/i],
+    ["Email code / magic link", /\b(magic link|code (?:sent )?to your email|email verification code)\b/i],
+    ["Wallet connect", /\bconnect (?:your )?wallet\b/i],
+    ["Social login (X/Discord/Telegram)", /\b(continue|sign in|log ?in|connect) (?:with|via) (?:x|twitter|discord|telegram)\b/i],
+  ];
+  for (const [label, re] of checks) { const e = find(re); if (e) methods.push({ label, evidence: e }); }
+  const advice = methods.length
+    ? "Prefer official OAuth (Google/Apple) or email code over typing a password into an unknown page. Never share OTP codes, passwords, seed phrases, or approve unlimited wallet spending."
+    : "No login method detected in the page text. If the page asks you to log in, prefer official OAuth or email code, and never share OTP codes, passwords, or seed phrases.";
+  return { methods, advice };
+}
+
 export function deadlineMentions(text) {
   return cleanLines(text)
     .filter((l) => /\b(deadline|ends? (?:on|at)|closes? (?:on|at)|expires? (?:on|at)|until \d|by \d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(l))
@@ -188,7 +216,7 @@ export function analyzeText(text, meta = {}) {
   const checklist = quests.filter((q) => q.verdict === "do")
     .sort((a, b) => a.estMinutes - b.estMinutes);
   const skipped = quests.filter((q) => q.verdict !== "do");
-  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text) };
+  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text), connection: connectionProfile(text) };
 }
 
 export function toMarkdown(r) {
@@ -210,6 +238,7 @@ export function toMarkdown(r) {
     ``,
     ...(r.moneyAtRisk && r.moneyAtRisk.length ? [`Money the flagged tasks ask for: ${r.moneyAtRisk.join(", ")}`, ``] : []),
     ...(r.deadlines && r.deadlines.length ? [`Deadline mentions: ${r.deadlines.join(" | ")}`, ``] : []),
+    ...(r.connection ? [`## Connection safety`, ...(r.connection.methods.length ? r.connection.methods.map((m) => `- Login: ${m.label} — "${m.evidence}"`) : ["- Login method: not detected in page text"]), `- ${r.connection.advice}`, ``] : []),
     `## Page-level trap scan`,
     ...r.pageFlags.map((f) => `- ${f.label}: ${f.status}${f.evidence ? ` — "${f.evidence}"` : ""}`),
     ``,
