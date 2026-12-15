@@ -65,17 +65,17 @@ function report(text, meta) {
 }
 
 resolver.define("analyze", async ({ payload }) => {
-  const { url, text, example } = payload || {};
+  const { url, text, example, policy } = payload || {};
 
   if (example && EXAMPLES[example]) {
     return report(EXAMPLES[example], {
       title: example === "safe" ? "Demo: clean quest page" : "Demo: trap quest page",
-      source: "built-in demo",
+      source: "built-in demo", policy,
     });
   }
 
   if (text && String(text).trim().length >= 20) {
-    return report(String(text).slice(0, MAX_TEXT_CHARS), { title: "Pasted quest text", source: "pasted text" });
+    return report(String(text).slice(0, MAX_TEXT_CHARS), { title: "Pasted quest text", source: "pasted text", policy });
   }
 
   if (url && String(url).trim()) {
@@ -106,7 +106,7 @@ resolver.define("analyze", async ({ payload }) => {
         error: "That page returned almost no readable text (it may need JavaScript or login). Paste the quest list text instead.",
       };
     }
-    return report(pageText, { title: htmlTitle(html) || check.url, source: check.url });
+    return report(pageText, { title: htmlTitle(html) || check.url, source: check.url, policy });
   }
 
   return { ok: false, error: "Paste a quest page URL or the quest list text first." };
@@ -148,6 +148,28 @@ resolver.define("postReport", async ({ payload, context }) => {
   } catch (e) {
     return { ok: false, error: `Could not post the comment (${e.message}). Copy the markdown report instead.` };
   }
+});
+
+// Turn the clean checklist into real Jira subtasks under this issue.
+resolver.define("createSubtasks", async ({ payload, context }) => {
+  const issueKey = context?.extension?.issue?.key;
+  const items = Array.isArray(payload?.items) ? payload.items.slice(0, 20) : [];
+  if (!issueKey) return { ok: false, error: "Open QuestProof from a Jira issue to create subtasks there." };
+  if (!items.length) return { ok: false, error: "No clean checklist items to create." };
+  const created = [];
+  for (const item of items) {
+    const summary = String(item.name || "QuestProof task").slice(0, 240);
+    let done = false;
+    for (const typeName of ["Subtask", "Sub-task"]) {
+      const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: { parent: { key: issueKey }, summary, issuetype: { name: typeName } } }),
+      });
+      if (res.ok) { const j = await res.json(); created.push(j.key); done = true; break; }
+    }
+    if (!done) return { ok: false, error: `Jira refused subtask creation after ${created.length} created. Check issue type permissions.`, created };
+  }
+  return { ok: true, issueKey, created };
 });
 
 export const handler = resolver.getDefinitions();
