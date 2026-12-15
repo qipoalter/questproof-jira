@@ -61,10 +61,10 @@ function App() {
 
   return (
     <Stack space="space.200">
-      <Heading as="h3">QuestProof — is this opportunity clean, or a trap?</Heading>
+      <Heading as="h3">TrueMark — is this opportunity clean, or a trap?</Heading>
       <Text>
         Paste any opportunity page — quest, bounty, grant, hackathon, vendor or partner program —
-        or paste its text. QuestProof flags deposit, payment and upfront fees, identity-KYC and
+        or paste its text. TrueMark flags deposit, payment and upfront fees, identity-KYC and
         document requests, risky wallet actions, guaranteed-return claims, urgency pressure,
         off-platform moves and referral gating. Every flag quotes the exact line from the page as
         evidence. "Not detected" means no evidence in the page text; it is never a safety guarantee.
