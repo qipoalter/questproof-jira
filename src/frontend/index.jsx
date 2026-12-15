@@ -58,12 +58,13 @@ function App() {
 
   return (
     <Stack space="space.200">
-      <Heading as="h3">QuestProof — is this quest page clean, or a trap?</Heading>
+      <Heading as="h3">QuestProof — is this opportunity clean, or a trap?</Heading>
       <Text>
-        Paste an airdrop/bounty quest page URL, or the quest list text. QuestProof flags deposit,
-        payment, identity-KYC, risky-wallet, share-spam and referral-gated tasks — every flag with
-        the quoted line from the page as evidence. "Not detected" means no evidence in the page
-        text; it is never a safety guarantee.
+        Paste any opportunity page — quest, bounty, grant, hackathon, vendor or partner program —
+        or paste its text. QuestProof flags deposit, payment and upfront fees, identity-KYC and
+        document requests, risky wallet actions, guaranteed-return claims, urgency pressure,
+        off-platform moves and referral gating. Every flag quotes the exact line from the page as
+        evidence. "Not detected" means no evidence in the page text; it is never a safety guarantee.
       </Text>
 
       {issue && issue.links && issue.links.length > 0 && (
@@ -78,24 +79,30 @@ function App() {
       )}
 
       <Textfield
-        placeholder="Paste a quest page URL…"
+        placeholder="Paste an opportunity page URL…"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
       />
       <TextArea
-        placeholder="…or paste the quest list text here (works for login-walled pages too)"
+        placeholder="…or paste the page text here (works for login-walled pages too)"
         value={text}
         onChange={(e) => setText(e.target.value)}
       />
       <Inline space="space.100">
         <Button appearance="primary" isDisabled={busy} onClick={() => run({ url, text })}>
-          {busy ? "Checking…" : "Check this quest page"}
+          {busy ? "Checking…" : "Check this page"}
         </Button>
         <Button isDisabled={busy} onClick={() => run({ example: "safe" })}>
           Demo: clean page
         </Button>
         <Button isDisabled={busy} onClick={() => run({ example: "trap" })}>
           Demo: trap page
+        </Button>
+        <Button isDisabled={busy} onClick={() => run({ example: "vendor" })}>
+          Demo: vendor trap
+        </Button>
+        <Button isDisabled={busy} onClick={() => run({ example: "caution" })}>
+          Demo: caution
         </Button>
       </Inline>
 
@@ -116,7 +123,18 @@ function App() {
               caution · {r.score.counts.skip} skip · ~{r.score.doableMinutes} min for the clean ones
             </Text>
           </Inline>
-          <Text>{r.score.reason}</Text>
+          <SectionMessage
+            appearance={r.score.verdict === "GO" ? "success" : r.score.verdict === "SKIP" ? "error" : "warning"}
+            title={`Verdict: ${r.score.verdict}`}
+          >
+            <Text>{r.score.reason}</Text>
+          </SectionMessage>
+          {r.moneyAtRisk && r.moneyAtRisk.length > 0 && (
+            <Text>Money the flagged tasks ask for: {r.moneyAtRisk.join(", ")}</Text>
+          )}
+          {r.deadlines && r.deadlines.length > 0 && (
+            <Text>Deadline mentions: {r.deadlines.join(" | ")}</Text>
+          )}
           <Text>How the verdict is decided: {r.score.thresholds}</Text>
 
           <Heading as="h4">Page-level trap scan</Heading>
