@@ -6,6 +6,7 @@ import ForgeReconciler, {
   Inline,
   Lozenge,
   SectionMessage,
+  Select,
   Stack,
   Text,
   TextArea,
@@ -26,6 +27,8 @@ function App() {
   const [showMarkdown, setShowMarkdown] = useState(false);
   const [issue, setIssue] = useState(null);
   const [posted, setPosted] = useState(null);
+  const [policy, setPolicy] = useState("free-only");
+  const [subtasks, setSubtasks] = useState(null);
 
   useEffect(() => {
     invoke("issueContext")
@@ -39,7 +42,7 @@ function App() {
     setShowMarkdown(false);
     setPosted(null);
     try {
-      const res = await invoke("analyze", payload);
+      const res = await invoke("analyze", { ...payload, policy });
       if (!res || res.ok === false) {
         setError((res && res.error) || "Analysis failed. Paste the quest list text and try again.");
         setData(null);
@@ -87,6 +90,16 @@ function App() {
         placeholder="…or paste the page text here (works for login-walled pages too)"
         value={text}
         onChange={(e) => setText(e.target.value)}
+      />
+      <Select
+        label="Team policy"
+        value={policy}
+        onChange={(v) => setPolicy(v && v.value ? v.value : v)}
+        options={[
+          { label: "Free-only (default): no deposit, payment, or KYC", value: "free-only" },
+          { label: "Strict: any trap flag fails the page", value: "strict" },
+          { label: "Balanced: only high-severity traps block", value: "balanced" },
+        ]}
       />
       <Inline space="space.100">
         <Button appearance="primary" isDisabled={busy} onClick={() => run({ url, text })}>
@@ -202,6 +215,27 @@ function App() {
                   ? "Posting…"
                   : `Post this report as a comment on ${issue.issueKey}`}
             </Button>
+          )}
+          {issue && issue.issueKey && r.checklist.length > 0 && (
+            <Button
+              isDisabled={busy || subtasks === "done"}
+              onClick={async () => {
+                setSubtasks("creating");
+                try {
+                  const res = await invoke("createSubtasks", { items: r.checklist });
+                  setSubtasks(res && res.ok ? "done" : `error: ${(res && res.error) || "creation failed"}`);
+                } catch (e) { setSubtasks(`error: ${e.message}`); }
+              }}
+            >
+              {subtasks === "done" ? `Checklist subtasks created under ${issue.issueKey} ✓`
+                : subtasks === "creating" ? "Creating subtasks…"
+                : `Create ${r.checklist.length} checklist subtasks under ${issue.issueKey}`}
+            </Button>
+          )}
+          {subtasks && subtasks.startsWith("error") && (
+            <SectionMessage appearance="warning" title="Could not create subtasks">
+              <Text>{subtasks.slice(7)}</Text>
+            </SectionMessage>
           )}
           {posted && posted.startsWith("error") && (
             <SectionMessage appearance="warning" title="Could not post the report">
