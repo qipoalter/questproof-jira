@@ -150,3 +150,17 @@ test("connection profile detects login methods and credential traps", async () =
   assert.ok(detected.includes("credential-request"));
   assert.ok(detected.includes("wallet-permission"));
 });
+
+test("wallet safety flags drain patterns as high risk", async () => {
+  const { analyzeText } = await import("../src/lib/analyze.js");
+  const r = analyzeText("Validate your wallet to claim your airdrop.\nImport your seed phrase to sync your wallet.\nApprove unlimited spending to activate rewards.");
+  assert.ok(r.wallet.level.startsWith("HIGH RISK"));
+  assert.ok(r.wallet.dangers.length >= 2);
+});
+
+test("trust signals separate new from scam", async () => {
+  const { analyzeText } = await import("../src/lib/analyze.js");
+  const r = analyzeText("Our team built this new quest platform.\nRead the documentation and roadmap.\nTerms of service and privacy policy apply.\nFollow us on X to earn 10 points.");
+  assert.ok(r.trust.stated >= 3);
+  assert.ok(r.trust.note.includes("not proof of a scam"));
+});
