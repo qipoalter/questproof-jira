@@ -148,6 +148,23 @@ function App() {
           {r.deadlines && r.deadlines.length > 0 && (
             <Text>Deadline mentions: {r.deadlines.join(" | ")}</Text>
           )}
+          {r.connection && (
+            <Stack space="space.050">
+              <Heading as="h4">Connection safety — how this page wants you to log in</Heading>
+              {r.connection.methods.length === 0 && <Text>Login method: not detected in the page text.</Text>}
+              {r.connection.methods.map((m, i) => (
+                <Text key={i}>Login: {m.label} — evidence: "{m.evidence}"</Text>
+              ))}
+              <Text>{r.connection.advice}</Text>
+            </Stack>
+          )}
+          {r.wallet && (
+            <Stack space="space.050">
+              <Heading as="h4">Wallet safety: {r.wallet.level}</Heading>
+              {r.wallet.dangers.map((d, i) => <Text key={i}>{d}</Text>)}
+              {r.wallet.checklist.map((c, i) => <Text key={i}>Safe-connect: {c}</Text>)}
+            </Stack>
+          )}
           <Text>How the verdict is decided: {r.score.thresholds}</Text>
 
           <Heading as="h4">Page-level trap scan</Heading>
