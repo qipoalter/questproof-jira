@@ -15,9 +15,23 @@ const RISK_PATTERNS = [
     re: /\b(share (?:on|to) (?:x|twitter|telegram)|retweet|repost|quote (?:tweet|post)|spam|post about us)\b/i },
   { id: "referral-only", label: "Referral-gated reward", severity: "medium",
     re: /\b(invite (?:\d+ )?friends?|refer (?:\d+ )?friends?|referral (?:required|only|link)|recruit)\b/i },
+  { id: "upfront-fee", label: "Upfront / processing fee", severity: "high",
+    re: /\b(processing fee|activation fee|application fee|registration fee|handling fee|pay (?:a )?(?:small )?fee|gift cards?|wire transfer|crypto payment only)\b/i },
+  { id: "guaranteed-return", label: "Guaranteed-return claim", severity: "medium",
+    re: /\b(guaranteed (?:returns?|profit|income|rewards?)|risk[- ]free (?:profit|returns?)|double your (?:money|points|investment)|\d+x (?:returns?|profit))\b/i },
+  { id: "urgency", label: "Urgency / pressure tactic", severity: "low",
+    re: /\b(act now|limited (?:time|spots?|slots?)|only \d+ (?:spots?|slots?|left)|offer expires|last chance|hurry)\b/i },
+  { id: "off-platform", label: "Move off-platform", severity: "medium",
+    re: /\b(contact (?:us|me) (?:on|via) (?:whatsapp|telegram|signal)|message (?:us|me) on (?:whatsapp|telegram)|continue (?:on|via) (?:whatsapp|telegram)|dm (?:us|me) (?:on|to))\b/i },
+  { id: "document-request", label: "Sensitive document request", severity: "high",
+    re: /\b(bank statements?|tax (?:id|identification)|company registration (?:documents?|certificate)|utility bill|proof of address|upload your (?:passport|id|documents?))\b/i },
+  { id: "subscription-trap", label: "Subscription / card trap", severity: "medium",
+    re: /\b(auto[- ]?renew|card required (?:for|to start)|free trial.*(?:card|payment)|cancel anytime.*(?:fee|charge)|recurring (?:charge|billing))\b/i },
+  { id: "download-risk", label: "Risky download", severity: "medium",
+    re: /\b(download (?:the|our) (?:apk|app|extension|software)|install (?:the|our) (?:apk|extension|app)|\.apk\b|\.exe\b|sideload)\b/i },
 ];
 
-const ACTION_RE = /\b(follow|join|like|retweet|repost|share|comment|subscribe|visit|complete|claim|mint|swap|trade|bridge|stake|deposit|invite|refer|verify|connect|sign|download|install|register|sign ?up|create|post|vote|play|test|submit|fill|watch|read|answer|quiz|check ?in|daily)\b/i;
+const ACTION_RE = /\b(follow|join|like|retweet|repost|share|comment|subscribe|visit|complete|claim|mint|swap|trade|bridge|stake|deposit|invite|refer|verify|connect|sign|download|install|register|sign ?up|create|post|vote|play|test|submit|fill|watch|read|answer|quiz|check ?in|daily|pay|upload|contact|apply|join the waitlist)\b/i;
 
 const PLATFORMS = [
   ["X / Twitter", /\b(twitter|\bx\.com\b|tweet)\b/i],
@@ -64,7 +78,7 @@ export function extractQuests(text) {
   for (const line of lines) {
     if (!ACTION_RE.test(line)) continue;
     // Skip pure marketing sentences without an imperative-ish action start or task marker.
-    const looksLikeTask = /^([\-*•\d.)\s]*)?(follow|join|like|retweet|repost|share|comment|subscribe|visit|complete|claim|mint|swap|trade|bridge|stake|deposit|invite|refer|verify|connect|sign|download|install|register|create|post|vote|play|test|submit|fill|watch|read|answer|check)/i.test(line)
+    const looksLikeTask = /^([\-*•\d.)\s]*)?(follow|join|like|retweet|repost|share|comment|subscribe|visit|complete|claim|mint|swap|trade|bridge|stake|deposit|invite|refer|verify|connect|sign|download|install|register|create|post|vote|play|test|submit|fill|watch|read|answer|check|pay|upload|contact|apply)/i.test(line)
       || /\b(task|quest|mission|step \d|earn|reward|points?)\b/i.test(line);
     if (!looksLikeTask) continue;
     const key = line.toLowerCase().slice(0, 80);
@@ -143,6 +157,24 @@ export function score(quests, pageFlags) {
   };
 }
 
+// Money amounts mentioned inside flagged lines: what the page asks you to risk.
+export function moneyAtRisk(quests) {
+  const amounts = [];
+  for (const q of quests) {
+    if (q.verdict === "do") continue;
+    for (const m of q.evidence.matchAll(/(?:\$|usd|usdt|usdc|eth|sol)\s?\d[\d,.]*|\d[\d,.]*\s?(?:usdt|usdc|eth|sol|usd|dollars?)/gi)) {
+      amounts.push(m[0].trim());
+    }
+  }
+  return [...new Set(amounts)].slice(0, 8);
+}
+
+export function deadlineMentions(text) {
+  return cleanLines(text)
+    .filter((l) => /\b(deadline|ends? (?:on|at)|closes? (?:on|at)|expires? (?:on|at)|until \d|by \d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(l))
+    .slice(0, 3);
+}
+
 export function analyzeText(text, meta = {}) {
   const quests = extractQuests(text);
   const pageFlags = flagRisks(text, quests);
@@ -150,7 +182,7 @@ export function analyzeText(text, meta = {}) {
   const checklist = quests.filter((q) => q.verdict === "do")
     .sort((a, b) => a.estMinutes - b.estMinutes);
   const skipped = quests.filter((q) => q.verdict !== "do");
-  return { ...meta, quests, pageFlags, score: s, checklist, skipped };
+  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text) };
 }
 
 export function toMarkdown(r) {
@@ -170,6 +202,8 @@ export function toMarkdown(r) {
       ? r.skipped.map((q) => `- ${q.name} — ${q.flags.map((f) => f.label).join(", ")} · evidence: "${q.evidence}"`)
       : ["- (none)"]),
     ``,
+    ...(r.moneyAtRisk && r.moneyAtRisk.length ? [`Money the flagged tasks ask for: ${r.moneyAtRisk.join(", ")}`, ``] : []),
+    ...(r.deadlines && r.deadlines.length ? [`Deadline mentions: ${r.deadlines.join(" | ")}`, ``] : []),
     `## Page-level trap scan`,
     ...r.pageFlags.map((f) => `- ${f.label}: ${f.status}${f.evidence ? ` — "${f.evidence}"` : ""}`),
     ``,
