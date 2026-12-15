@@ -21,6 +21,5 @@
     "test": "node --test",
     "install-app": "forge install"
   },
-  "type": "module",
   "version": "1.0.0"
 }
