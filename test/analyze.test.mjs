@@ -12,6 +12,7 @@ test("safe fixture: quests extracted, verdict GO, no high flags", () => {
   const r = analyzeText(safe);
   assert.ok(r.quests.length >= 5, `expected >=5 quests, got ${r.quests.length}`);
   assert.equal(r.score.verdict, "GO");
+  assert.equal(r.score.result, "CLEAN");
   assert.equal(r.pageFlags.filter((f) => f.status === "detected" && f.severity === "high").length, 0);
   assert.ok(r.checklist.length >= 5);
 });
@@ -19,6 +20,7 @@ test("safe fixture: quests extracted, verdict GO, no high flags", () => {
 test("trap fixture: deposit/KYC/paid detected with evidence, verdict SKIP", () => {
   const r = analyzeText(trap);
   assert.equal(r.score.verdict, "SKIP");
+  assert.equal(r.score.result, "AVOID");
   for (const id of ["deposit", "kyc", "paid"]) {
     const f = r.pageFlags.find((x) => x.id === id);
     assert.equal(f.status, "detected", id);
@@ -52,10 +54,10 @@ test("empty/garbage text: CAUTION with honest reason, no crash", () => {
   assert.equal(r.quests.length, 0);
 });
 
-test("markdown export contains verdict, checklist and evidence", () => {
+test("markdown export contains plain result, clean list and exact words", () => {
   const md = toMarkdown({ ...analyzeText(trap), title: "Trap demo", engine: "test" });
-  assert.match(md, /Verdict: SKIP/);
-  assert.match(md, /evidence:/);
+  assert.match(md, /Result: AVOID/);
+  assert.match(md, /exact words:/);
   assert.match(md, /not detected|detected/);
 });
 
@@ -80,14 +82,14 @@ test("url validation: https only, private hosts blocked", () => {
 });
 
 
-test("rovo action: trap text returns SKIP with quoted evidence", () => {
+test("rovo action: trap text returns AVOID with exact words", () => {
   const trap = readFileSync(new URL("../fixtures/trap.txt", import.meta.url), "utf8");
   const r = checkQuestText({ questText: trap });
   assert.equal(r.ok, true);
-  assert.equal(r.verdict, "SKIP");
-  assert.ok(r.skipOrCaution.length > 0);
-  assert.ok(r.skipOrCaution.every((q) => q.evidence && q.flags.length));
-  assert.match(r.honestyNote, /not a safety guarantee/);
+  assert.equal(r.result, "AVOID");
+  assert.ok(r.avoidOrBeCareful.length > 0);
+  assert.ok(r.avoidOrBeCareful.every((q) => q.exactWords && q.problems.length));
+  assert.match(r.honestyNote, /never a promise that a page is safe/);
 });
 
 test("rovo action: empty input is an honest error, not a verdict", () => {
