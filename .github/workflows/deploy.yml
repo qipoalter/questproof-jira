@@ -27,6 +27,13 @@ jobs:
           npx forge settings set usage-analytics false --non-interactive
           printf '%s' "$FORGE_API_TOKEN" | npx forge login --email "$FORGE_EMAIL" --read-token --non-interactive
           npx forge whoami --non-interactive
+          if [ "${{ inputs.environment }}" = "demo" ]; then
+            npx forge site provision --non-interactive || true
+            npx forge deploy --non-interactive
+            npx forge install --demo-site --product jira --confirm-scopes --non-interactive || npx forge install --demo-site --product jira --confirm-scopes --upgrade --non-interactive
+            echo "Demo site provisioned; QuestProof installed on demo site"
+            exit 0
+          fi
           if grep -q '00000000-0000-0000-0000-000000000000' manifest.yml; then
             npx forge register "QuestProof for Jira" --developer-space-id 561897bb-1d71-4dbd-a86e-86f216f77841 --accept-terms --non-interactive
           fi
