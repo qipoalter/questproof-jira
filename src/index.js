@@ -156,18 +156,27 @@ resolver.define("createSubtasks", async ({ payload, context }) => {
   const items = Array.isArray(payload?.items) ? payload.items.slice(0, 20) : [];
   if (!issueKey) return { ok: false, error: "Open QuestProof from a Jira issue to create subtasks there." };
   if (!items.length) return { ok: false, error: "No clean checklist items to create." };
+  const projectKey = issueKey.split("-")[0];
+  let subtaskTypeId = null;
+  try {
+    const meta = await api.asUser().requestJira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes`);
+    if (meta.ok) {
+      const types = (await meta.json()).issueTypes || [];
+      const sub = types.find((t) => t.subtask) || types.find((t) => /sub/i.test(t.name));
+      if (sub) subtaskTypeId = sub.id;
+    }
+  } catch {}
   const created = [];
   for (const item of items) {
     const summary = String(item.name || "QuestProof task").slice(0, 240);
-    let done = false;
-    for (const typeName of ["Subtask", "Sub-task"]) {
-      const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fields: { parent: { key: issueKey }, summary, issuetype: { name: typeName } } }),
-      });
-      if (res.ok) { const j = await res.json(); created.push(j.key); done = true; break; }
-    }
-    if (!done) return { ok: false, error: `Jira refused subtask creation after ${created.length} created. Check issue type permissions.`, created };
+    const fields = { project: { key: projectKey }, parent: { key: issueKey }, summary,
+      issuetype: subtaskTypeId ? { id: subtaskTypeId } : { name: "Subtask" } };
+    const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ fields }),
+    });
+    if (!res.ok) return { ok: false, error: `Jira answered HTTP ${res.status} creating subtasks after ${created.length} created.`, created };
+    created.push((await res.json()).key);
   }
   return { ok: true, issueKey, created };
 });
