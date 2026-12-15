@@ -30,7 +30,7 @@ jobs:
           if [ "${{ inputs.environment }}" = "demo" ]; then
             npx forge site provision --non-interactive || true
             npx forge deploy --non-interactive
-            npx forge install --demo-site --product jira --confirm-scopes --non-interactive || npx forge install --demo-site --product jira --confirm-scopes --upgrade --non-interactive
+            npx forge install --demo-site --product jira --environment development --confirm-scopes --non-interactive || npx forge install --demo-site --product jira --environment development --confirm-scopes --upgrade --non-interactive
             echo "Demo site provisioned; QuestProof installed on demo site"
             exit 0
           fi
