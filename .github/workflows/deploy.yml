@@ -1,6 +1,8 @@
 name: Deploy QuestProof to Forge
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -19,14 +21,22 @@ jobs:
           npx forge settings set usage-analytics false --non-interactive
           printf '%s' "$FORGE_API_TOKEN" | npx forge login --email "$FORGE_EMAIL" --read-token --non-interactive
           npx forge whoami --non-interactive
-          npx forge developer-spaces create qipoalter --non-interactive || true
           if grep -q '00000000-0000-0000-0000-000000000000' manifest.yml; then
             npx forge register "QuestProof for Jira" --developer-space-id 561897bb-1d71-4dbd-a86e-86f216f77841 --accept-terms --non-interactive
           fi
           grep -A2 '^app:' manifest.yml
           npx forge lint --non-interactive
           npx forge deploy --non-interactive
-          npx forge install --site qipoalter.atlassian.net --product Jira --confirm-scopes --non-interactive
+          npx forge install --site qipoalter.atlassian.net --product Jira --environment development --confirm-scopes --non-interactive
+      - name: Persist registered app id in manifest
+        run: |
+          if ! git diff --quiet manifest.yml; then
+            git config user.name "github-actions[bot]"
+            git config user.email "github-actions[bot]@users.noreply.github.com"
+            git add manifest.yml
+            git commit -m "Register QuestProof app id in manifest"
+            git push
+          fi
       - name: Save registered manifest (app id)
         uses: actions/upload-artifact@v4
         with:
