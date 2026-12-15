@@ -27,7 +27,7 @@ jobs:
           grep -A2 '^app:' manifest.yml
           npx forge lint --non-interactive
           npx forge deploy --non-interactive
-          npx forge install --site qipoalter.atlassian.net --product Jira --environment development --confirm-scopes --non-interactive
+          npx forge install --site qipoalter.atlassian.net --product Jira --environment development --confirm-scopes --upgrade --non-interactive
       - name: Persist registered app id in manifest
         run: |
           if ! git diff --quiet manifest.yml; then
