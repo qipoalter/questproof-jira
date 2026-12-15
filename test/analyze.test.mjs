@@ -164,3 +164,11 @@ test("trust signals separate new from scam", async () => {
   assert.ok(r.trust.stated >= 3);
   assert.ok(r.trust.note.includes("not proof of a scam"));
 });
+
+test("clone domain, origin socials, trust strength", async () => {
+  const { analyzeText } = await import("../src/lib/analyze.js");
+  const r = analyzeText("Claim your Binance rewards now.\nFollow us https://x.com/binance and join https://discord.gg/binance\nDeposit 100 USDT to unlock.", { source: "https://binance-claim-rewards.xyz/claim" });
+  assert.ok(r.domain.warnings.some((w) => w.includes("clone")));
+  assert.ok(r.origin.socials.length >= 2);
+  assert.ok(r.strength.score < 55);
+});
