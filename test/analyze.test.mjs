@@ -115,3 +115,20 @@ test("jira: markdown report becomes ADF comment with headings", () => {
   assert.match(JSON.stringify(adf), /Verdict: SKIP/);
   assert.doesNotMatch(JSON.stringify(adf), /\*\*/);
 });
+
+test("modern traps: upfront fee, documents, off-platform, guaranteed returns", async () => {
+  const { analyzeText } = await import("../src/lib/analyze.js");
+  const r = analyzeText([
+    "Pay the $499 activation fee to unlock partner pricing.",
+    "Upload your company registration documents and bank statement.",
+    "Contact us on WhatsApp to continue onboarding.",
+    "Guaranteed returns, double your investment in 90 days.",
+    "Register your company profile to join the program.",
+  ].join("\n"));
+  const detected = r.pageFlags.filter((f) => f.status === "detected").map((f) => f.id);
+  assert.ok(detected.includes("upfront-fee"));
+  assert.ok(detected.includes("document-request"));
+  assert.ok(detected.includes("off-platform"));
+  assert.ok(detected.includes("guaranteed-return"));
+  assert.ok(r.moneyAtRisk.some((m) => m.includes("499")));
+});
