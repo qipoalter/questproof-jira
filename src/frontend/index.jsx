@@ -165,6 +165,15 @@ function App() {
               {r.wallet.checklist.map((c, i) => <Text key={i}>Safe-connect: {c}</Text>)}
             </Stack>
           )}
+          {r.trust && (
+            <Stack space="space.050">
+              <Heading as="h4">Trust signals ({r.trust.stated}/{r.trust.total} stated)</Heading>
+              {r.trust.signals.map((x, i) => (
+                <Text key={i}>{x.label}: {x.status}{x.evidence ? ` — "${x.evidence}"` : ""}</Text>
+              ))}
+              <Text>{r.trust.note}</Text>
+            </Stack>
+          )}
           <Text>How the verdict is decided: {r.score.thresholds}</Text>
 
           <Heading as="h4">Page-level trap scan</Heading>
