@@ -132,3 +132,21 @@ test("modern traps: upfront fee, documents, off-platform, guaranteed returns", a
   assert.ok(detected.includes("guaranteed-return"));
   assert.ok(r.moneyAtRisk.some((m) => m.includes("499")));
 });
+
+test("team policies change verdict deterministically", async () => {
+  const { analyzeText } = await import("../src/lib/analyze.js");
+  const text = "Follow Aurora on X to earn 50 points.\nShare on X and retweet the announcement.";
+  assert.equal(analyzeText(text, { policy: "strict" }).score.verdict, "SKIP");
+  assert.equal(analyzeText(text, { policy: "balanced" }).score.verdict, "CAUTION");
+});
+
+test("connection profile detects login methods and credential traps", async () => {
+  const { analyzeText } = await import("../src/lib/analyze.js");
+  const r = analyzeText("Continue with Google to join.\nConnect your wallet to claim.\nEnter your password and share your OTP code with support.\nApprove unlimited spending to activate.");
+  const labels = r.connection.methods.map((m) => m.label);
+  assert.ok(labels.includes("Google sign-in"));
+  assert.ok(labels.includes("Wallet connect"));
+  const detected = r.pageFlags.filter((f) => f.status === "detected").map((f) => f.id);
+  assert.ok(detected.includes("credential-request"));
+  assert.ok(detected.includes("wallet-permission"));
+});
