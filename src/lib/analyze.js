@@ -1,4 +1,4 @@
-// QuestProof deterministic rules engine.
+// TrueMark deterministic rules engine.
 // Honesty rules: every risk flag carries a quoted evidence snippet from the
 // page text. No evidence => "not detected", never "safe".
 
@@ -326,7 +326,7 @@ export function analyzeText(text, meta = {}) {
 
 export function toMarkdown(r) {
   const lines = [
-    `# QuestProof report — ${r.title || r.source || "pasted text"}`,
+    `# TrueMark report — ${r.title || r.source || "pasted text"}`,
     ``,
     `**Verdict: ${r.score.verdict}** — ${r.score.reason}`,
     `Quests: ${r.score.counts.total} total · ${r.score.counts.do} clean · ${r.score.counts.caution} caution · ${r.score.counts.skip} skip · ~${r.score.doableMinutes} min for clean quests`,

@@ -39,6 +39,6 @@ export function markdownToAdf(markdown) {
     else content.push(para(line));
     if (content.length >= 200) break;
   }
-  if (!content.length) content.push(para("QuestProof report"));
+  if (!content.length) content.push(para("TrueMark report"));
   return { type: "doc", version: 1, content };
 }

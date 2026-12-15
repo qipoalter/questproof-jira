@@ -9,13 +9,13 @@ export function checkQuestText({ questText, source } = {}) {
   if (text.length < 20) {
     return {
       ok: false,
-      error: "Paste the quest list text (at least a few lines) so QuestProof can check it with evidence.",
+      error: "Paste the quest list text (at least a few lines) so TrueMark can check it with evidence.",
     };
   }
   const result = analyzeText(text.slice(0, 200_000), {
     title: "Quest checked via Rovo",
     source: source || "Rovo agent",
-    engine: "deterministic rules (QuestProof engine)",
+    engine: "deterministic rules (TrueMark engine)",
   });
   return {
     ok: true,
