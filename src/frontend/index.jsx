@@ -1,0 +1,199 @@
+import React, { useEffect, useState } from "react";
+import ForgeReconciler, {
+  Box,
+  Button,
+  Heading,
+  Inline,
+  Lozenge,
+  SectionMessage,
+  Stack,
+  Text,
+  TextArea,
+  Textfield,
+} from "@forge/react";
+import { invoke } from "@forge/bridge";
+
+const VERDICT_APPEARANCE = { GO: "success", CAUTION: "moved", SKIP: "removed" };
+const QUEST_APPEARANCE = { do: "success", caution: "moved", skip: "removed" };
+const QUEST_LABEL = { do: "clean", caution: "caution", skip: "skip" };
+
+function App() {
+  const [url, setUrl] = useState("");
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [data, setData] = useState(null);
+  const [showMarkdown, setShowMarkdown] = useState(false);
+  const [issue, setIssue] = useState(null);
+  const [posted, setPosted] = useState(null);
+
+  useEffect(() => {
+    invoke("issueContext")
+      .then((res) => setIssue(res))
+      .catch(() => setIssue(null));
+  }, []);
+
+  async function run(payload) {
+    setBusy(true);
+    setError(null);
+    setShowMarkdown(false);
+    setPosted(null);
+    try {
+      const res = await invoke("analyze", payload);
+      if (!res || res.ok === false) {
+        setError((res && res.error) || "Analysis failed. Paste the quest list text and try again.");
+        setData(null);
+      } else {
+        setData(res);
+      }
+    } catch (e) {
+      setError(`Analysis failed (${e.message}). Paste the quest list text and try again.`);
+      setData(null);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const r = data && data.result;
+
+  return (
+    <Stack space="space.200">
+      <Heading as="h3">QuestProof — is this quest page clean, or a trap?</Heading>
+      <Text>
+        Paste an airdrop/bounty quest page URL, or the quest list text. QuestProof flags deposit,
+        payment, identity-KYC, risky-wallet, share-spam and referral-gated tasks — every flag with
+        the quoted line from the page as evidence. "Not detected" means no evidence in the page
+        text; it is never a safety guarantee.
+      </Text>
+
+      {issue && issue.links && issue.links.length > 0 && (
+        <Stack space="space.100">
+          <Text>Quest links found in this issue ({issue.issueKey}) — check one:</Text>
+          {issue.links.map((link) => (
+            <Button key={link} isDisabled={busy} onClick={() => { setUrl(link); run({ url: link }); }}>
+              Check {link}
+            </Button>
+          ))}
+        </Stack>
+      )}
+
+      <Textfield
+        placeholder="Paste a quest page URL…"
+        value={url}
+        onChange={(e) => setUrl(e.target.value)}
+      />
+      <TextArea
+        placeholder="…or paste the quest list text here (works for login-walled pages too)"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <Inline space="space.100">
+        <Button appearance="primary" isDisabled={busy} onClick={() => run({ url, text })}>
+          {busy ? "Checking…" : "Check this quest page"}
+        </Button>
+        <Button isDisabled={busy} onClick={() => run({ example: "safe" })}>
+          Demo: clean page
+        </Button>
+        <Button isDisabled={busy} onClick={() => run({ example: "trap" })}>
+          Demo: trap page
+        </Button>
+      </Inline>
+
+      {error && (
+        <SectionMessage appearance="warning" title="Could not check that">
+          <Text>{error}</Text>
+        </SectionMessage>
+      )}
+
+      {r && (
+        <Stack space="space.200">
+          <Inline space="space.100" alignBlock="center">
+            <Lozenge appearance={VERDICT_APPEARANCE[r.score.verdict] || "default"}>
+              {r.score.verdict}
+            </Lozenge>
+            <Text>
+              {r.score.counts.total} quests · {r.score.counts.do} clean · {r.score.counts.caution}{" "}
+              caution · {r.score.counts.skip} skip · ~{r.score.doableMinutes} min for the clean ones
+            </Text>
+          </Inline>
+          <Text>{r.score.reason}</Text>
+          <Text>How the verdict is decided: {r.score.thresholds}</Text>
+
+          <Heading as="h4">Page-level trap scan</Heading>
+          {r.pageFlags.map((f) => (
+            <Box key={f.id}>
+              <Inline space="space.100" alignBlock="center">
+                <Lozenge appearance={f.status === "detected" ? "removed" : "default"}>
+                  {f.status}
+                </Lozenge>
+                <Text>
+                  {f.label}
+                  {f.evidence ? ` — evidence: "${f.evidence}"` : " — no evidence in the page text"}
+                </Text>
+              </Inline>
+            </Box>
+          ))}
+
+          <Heading as="h4">Checklist — clean quests, fastest first</Heading>
+          {r.checklist.length === 0 && <Text>No clean quests found on this page.</Text>}
+          {r.checklist.map((q, i) => (
+            <Text key={i}>
+              ☐ {q.name} ({q.platform}, ~{q.estMinutes} min, reward: {q.reward || "not stated"})
+            </Text>
+          ))}
+
+          <Heading as="h4">Skip / caution — with evidence</Heading>
+          {r.skipped.length === 0 && <Text>Nothing flagged. Still re-check before connecting a wallet.</Text>}
+          {r.skipped.map((q, i) => (
+            <Box key={i}>
+              <Inline space="space.100" alignBlock="center">
+                <Lozenge appearance={QUEST_APPEARANCE[q.verdict]}>{QUEST_LABEL[q.verdict]}</Lozenge>
+                <Text>
+                  {q.name} — {q.flags.map((f) => f.label).join(", ")} · evidence: "{q.evidence}"
+                </Text>
+              </Inline>
+            </Box>
+          ))}
+
+          <Button onClick={() => setShowMarkdown(!showMarkdown)}>
+            {showMarkdown ? "Hide markdown report" : "Show markdown report (copy into the issue)"}
+          </Button>
+          {showMarkdown && <TextArea isReadOnly value={data.markdown} />}
+          {issue && issue.issueKey && (
+            <Button
+              appearance="primary"
+              isDisabled={busy || posted === "done"}
+              onClick={async () => {
+                setPosted("posting");
+                try {
+                  const res = await invoke("postReport", { markdown: data.markdown });
+                  setPosted(res && res.ok ? "done" : `error: ${(res && res.error) || "posting failed"}`);
+                } catch (e) {
+                  setPosted(`error: ${e.message}`);
+                }
+              }}
+            >
+              {posted === "done"
+                ? `Report posted to ${issue.issueKey} ✓`
+                : posted === "posting"
+                  ? "Posting…"
+                  : `Post this report as a comment on ${issue.issueKey}`}
+            </Button>
+          )}
+          {posted && posted.startsWith("error") && (
+            <SectionMessage appearance="warning" title="Could not post the report">
+              <Text>{posted.slice(7)} Copy the markdown report above instead.</Text>
+            </SectionMessage>
+          )}
+          <Text>Engine: {r.engine}. Source: {r.source || "pasted text"}.</Text>
+        </Stack>
+      )}
+    </Stack>
+  );
+}
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <App />
+  </React.StrictMode>
+);
