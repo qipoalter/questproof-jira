@@ -19,6 +19,7 @@ jobs:
           npx forge settings set usage-analytics false --non-interactive
           printf '%s' "$FORGE_API_TOKEN" | npx forge login --email "$FORGE_EMAIL" --read-token --non-interactive
           npx forge whoami --non-interactive
+          npx forge developer-spaces create qipoalter --non-interactive || true
           if grep -q '00000000-0000-0000-0000-000000000000' manifest.yml; then
             npx forge register "QuestProof for Jira" --personal --accept-terms --non-interactive
           fi
