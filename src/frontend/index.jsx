@@ -93,7 +93,7 @@ function App() {
       />
       <Select
         label="Team policy"
-        value={policy}
+        value={{ label: policy, value: policy }}
         onChange={(v) => setPolicy(v && v.value ? v.value : v)}
         options={[
           { label: "Free-only (default): no deposit, payment, or KYC", value: "free-only" },
@@ -172,6 +172,41 @@ function App() {
                 <Text key={i}>{x.label}: {x.status}{x.evidence ? ` — "${x.evidence}"` : ""}</Text>
               ))}
               <Text>{r.trust.note}</Text>
+            </Stack>
+          )}
+          {r.strength && (
+            <Stack space="space.050">
+              <Heading as="h4">Trust Strength: {r.strength.score}/100 ({r.strength.label})</Heading>
+              <Text>Breakdown: {r.strength.parts.join(" · ")}</Text>
+            </Stack>
+          )}
+          {r.domain && (
+            <Stack space="space.050">
+              <Heading as="h4">Domain check: {r.domain.host || "pasted text"}</Heading>
+              {r.domain.warnings.length === 0 && <Text>No clone-domain pattern detected (not a guarantee).</Text>}
+              {r.domain.warnings.map((w, i) => <Text key={i}>{w}</Text>)}
+            </Stack>
+          )}
+          {r.origin && (
+            <Stack space="space.050">
+              <Heading as="h4">Origin and linked socials</Heading>
+              {r.origin.socials.length === 0 && <Text>No linked socials found in the page text.</Text>}
+              {r.origin.socials.map((x, i) => <Text key={i}>{x}</Text>)}
+              <Text>{r.origin.note}</Text>
+              <Text>{r.origin.countryNote}</Text>
+            </Stack>
+          )}
+          {r.contracts && (
+            <Stack space="space.050">
+              <Heading as="h4">Contracts mentioned</Heading>
+              <Text>{r.contracts.note}</Text>
+              {r.contracts.evm.map((a, i) => <Text key={i}>EVM {a}</Text>)}
+            </Stack>
+          )}
+          {r.promises && r.promises.length > 0 && (
+            <Stack space="space.050">
+              <Heading as="h4">Promise timeline</Heading>
+              {r.promises.map((x, i) => <Text key={i}>{x}</Text>)}
             </Stack>
           )}
           <Text>How the verdict is decided: {r.score.thresholds}</Text>
