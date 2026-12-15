@@ -249,6 +249,61 @@ export function trustProfile(text) {
     note: "A new website or small portfolio is not proof of a scam, and an old one is not proof of safety. Judge by trap evidence plus transparency: who is behind it, can you contact them, are terms/docs/audits public, and does it ask for money, documents, or wallet permissions before delivering value?" };
 }
 
+const BRANDS = [["binance","binance.com"],["coinbase","coinbase.com"],["metamask","metamask.io"],["opensea","opensea.io"],["uniswap","uniswap.org"],["pancakeswap","pancakeswap.finance"],["ledger","ledger.com"],["trezor","trezor.io"],["phantom","phantom.app"],["trustwallet","trustwallet.com"],["galxe","galxe.com"],["zealy","zealy.io"],["atlassian","atlassian.com"],["jira","atlassian.com"],["google","google.com"],["paypal","paypal.com"]];
+export function domainProfile(source) {
+  const out = { host: null, warnings: [] };
+  try {
+    const u = new URL(source); out.host = u.hostname;
+    const h = u.hostname.toLowerCase();
+    if (/^\d+\.\d+\.\d+\.\d+$/.test(h)) out.warnings.push("Host is a raw IP address, hiding who runs the page.");
+    if (/(bit\.ly|tinyurl\.com|t\.co|goo\.gl|rb\.gy|cutt\.ly)$/.test(h)) out.warnings.push("Shortened link: the real destination is hidden until clicked.");
+    if (h.split(".").length >= 4) out.warnings.push("Many subdomains: a brand name in front does not make the domain official.");
+    if (/(claim|airdrop|rewards?|bonus|verify|official|support|free-)/.test(h)) out.warnings.push("Bait word in domain (claim/airdrop/reward/verify/official): classic clone-domain pattern.");
+    if (/xn--/.test(h)) out.warnings.push("Punycode domain: lookalike characters may imitate a real brand.");
+    for (const [brand, official] of BRANDS) {
+      if (h.includes(brand) && !h.endsWith(official)) out.warnings.push(`Domain contains "${brand}" but is not the official ${official} — possible clone domain.`);
+    }
+  } catch { out.warnings.push("Source is pasted text, so no domain could be checked."); }
+  return out;
+}
+
+export function originProfile(text, source) {
+  const lines = cleanLines(text);
+  const socials = [];
+  for (const m of String(text).matchAll(/https?:\/\/(?:www\.)?(x\.com|twitter\.com|discord\.gg|discord\.com|t\.me|youtube\.com|github\.com|linkedin\.com)\/[^\s)"']+/gi)) {
+    socials.push(m[0]);
+  }
+  const country = lines.find((l) => /\b(based in|headquartered in|registered in|located in)\b/i.test(l)) || null;
+  let tld = null; try { tld = new URL(source).hostname.split(".").pop(); } catch {}
+  return { socials: [...new Set(socials)].slice(0, 10), countryEvidence: country, tld,
+    note: socials.length ? "Linked socials above are the accounts this page itself points to; verify the handle spelling before trusting announcements."
+      : "No linked social accounts found in the page text. An 'official' page with no linked socials is a signal to verify elsewhere.",
+    countryNote: country ? "Country/company origin as stated on the page (self-claimed, not independently verified)."
+      : "Country of origin not stated on the page; domain registrant data is usually privacy-hidden, so origin cannot be proven from the link alone." };
+}
+
+export function trustStrength(pageFlags, trust, wallet) {
+  let score = 55; const parts = ["Base 55"];
+  const sev = { high: -12, medium: -6, low: -3 };
+  for (const f of pageFlags.filter((x) => x.status === "detected")) { score += sev[f.severity] || -3; parts.push(`${f.label} ${sev[f.severity] || -3}`); }
+  const bonus = trust.stated * 5; score += bonus; if (bonus) parts.push(`Transparency signals +${bonus}`);
+  if (wallet.level.startsWith("HIGH")) { score -= 15; parts.push("Wallet HIGH RISK -15"); }
+  score = Math.max(0, Math.min(100, score));
+  return { score, parts, label: score >= 75 ? "Strong" : score >= 50 ? "Mixed" : score >= 30 ? "Weak" : "Very weak" };
+}
+
+export function contractProfile(text) {
+  const addrs = [...new Set([...String(text).matchAll(/\b0x[a-fA-F0-9]{40}\b/g)].map((m) => m[0]))].slice(0, 10);
+  const sols = [...new Set([...String(text).matchAll(/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/g)].map((m) => m[0]).filter((a) => /[A-Z]/.test(a) && /[a-z]/.test(a)))].slice(0, 5);
+  return { evm: addrs, solanaLike: sols,
+    note: addrs.length || sols.length ? "Contract/wallet addresses mentioned on the page. Verify each on a block explorer before approving anything; an unnamed spender in the wallet popup is a stop sign."
+      : "No contract addresses mentioned in the page text." };
+}
+
+export function promiseTimeline(text) {
+  return cleanLines(text).filter((l) => /\b(snapshot|payout|distribution|deadline|ends?|closes?|expires?|launch(?:es)? on|by \d|on \d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)|q[1-4] 20\d\d)\b/i.test(l)).slice(0, 6);
+}
+
 export function deadlineMentions(text) {
   return cleanLines(text)
     .filter((l) => /\b(deadline|ends? (?:on|at)|closes? (?:on|at)|expires? (?:on|at)|until \d|by \d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(l))
@@ -262,7 +317,11 @@ export function analyzeText(text, meta = {}) {
   const checklist = quests.filter((q) => q.verdict === "do")
     .sort((a, b) => a.estMinutes - b.estMinutes);
   const skipped = quests.filter((q) => q.verdict !== "do");
-  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text), connection: connectionProfile(text), wallet: walletSafety(text, pageFlags), trust: trustProfile(text) };
+  const result = { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text), connection: connectionProfile(text), wallet: walletSafety(text, pageFlags), trust: trustProfile(text),
+    domain: domainProfile(meta.source || ""), origin: originProfile(text, meta.source || ""),
+    contracts: contractProfile(text), promises: promiseTimeline(text) };
+  result.strength = trustStrength(pageFlags, result.trust, result.wallet);
+  return result;
 }
 
 export function toMarkdown(r) {
@@ -287,6 +346,11 @@ export function toMarkdown(r) {
     ...(r.connection ? [`## Connection safety`, ...(r.connection.methods.length ? r.connection.methods.map((m) => `- Login: ${m.label} — "${m.evidence}"`) : ["- Login method: not detected in page text"]), `- ${r.connection.advice}`, ``] : []),
     ...(r.wallet ? [`## Wallet safety: ${r.wallet.level}`, ...r.wallet.dangers.map((d) => `- ${d}`), ...r.wallet.checklist.map((c) => `- Safe-connect: ${c}`), ``] : []),
     ...(r.trust ? [`## Trust signals (${r.trust.stated}/${r.trust.total} stated)`, ...r.trust.signals.map((x) => `- ${x.label}: ${x.status}${x.evidence ? ` — "${x.evidence}"` : ""}`), `- ${r.trust.note}`, ``] : []),
+    ...(r.strength ? [`## Trust Strength: ${r.strength.score}/100 (${r.strength.label})`, `- Breakdown: ${r.strength.parts.join(" · ")}`, ``] : []),
+    ...(r.domain ? [`## Domain check: ${r.domain.host || "pasted text"}`, ...(r.domain.warnings.length ? r.domain.warnings.map((w) => `- ${w}`) : ["- No clone-domain pattern detected (not a guarantee)."]), ``] : []),
+    ...(r.origin ? [`## Origin & linked socials`, ...(r.origin.socials.length ? r.origin.socials.map((x) => `- ${x}`) : ["- No linked socials found in page text"]), `- ${r.origin.note}`, `- ${r.origin.countryNote}`, ``] : []),
+    ...(r.contracts ? [`## Contracts mentioned`, `- ${r.contracts.note}`, ...r.contracts.evm.map((a) => `- EVM ${a}`), ``] : []),
+    ...(r.promises && r.promises.length ? [`## Promise timeline`, ...r.promises.map((x) => `- ${x}`), ``] : []),
     `## Page-level trap scan`,
     ...r.pageFlags.map((f) => `- ${f.label}: ${f.status}${f.evidence ? ` — "${f.evidence}"` : ""}`),
     ``,
