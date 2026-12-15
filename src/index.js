@@ -38,6 +38,25 @@ const EXAMPLES = {
     "Share on X every day and retweet our posts to stay eligible.",
     "Stake your tokens for 90 days to qualify for the final snapshot.",
   ].join("\n"),
+  vendor: [
+    "Partner Program — Earn with CloudScale",
+    "Register your company profile to join the partner program.",
+    "Pay the $499 activation fee to unlock partner pricing.",
+    "Upload your company registration documents and bank statement for verification.",
+    "Contact us on WhatsApp to continue onboarding faster.",
+    "Limited spots: only 5 partner slots left this quarter, act now.",
+    "Download our partner app APK to track commissions.",
+    "Guaranteed returns for early partners, double your investment in 90 days.",
+  ].join("\n"),
+  caution: [
+    "Aurora Community Grants — Round 3",
+    "Submit your project proposal in the form to apply for a grant.",
+    "Join the Discord and introduce your team.",
+    "Share on X and retweet the announcement to boost your application.",
+    "Invite 3 friends from your community to support your proposal.",
+    "Read the grant guidelines and answer the quiz.",
+    "Complete identity verification with your passport if your grant is approved.",
+  ].join("\n"),
 };
 
 function report(text, meta) {
