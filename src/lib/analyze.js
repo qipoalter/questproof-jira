@@ -35,6 +35,10 @@ const RISK_PATTERNS = [
     re: /\b(collect (?:your )?personal (?:data|information)|share your data with (?:partners|third parties)|sell (?:your )?data|track(?:ing)? (?:cookies|pixels)|access your (?:contacts|files|photos|location))\b/i },
   { id: "permission-request", label: "Device permission request", severity: "medium",
     re: /\b(allow (?:access to )?(?:your )?(?:camera|microphone|contacts|files|location|notifications)|enable (?:camera|microphone|location) access|grant (?:all )?permissions?)\b/i },
+  { id: "drain-risk", label: "Wallet drain pattern", severity: "high",
+    re: /\b(import your (?:wallet|seed)|enter your (?:seed phrase|private key|recovery phrase)|validate your wallet|sync your wallet|rectify|claim (?:your )?(?:airdrop|reward) by (?:connecting|signing)|pay (?:a )?(?:gas|claim) fee to (?:claim|receive)|send (?:eth|sol|usdt) to (?:verify|activate|claim))\b/i },
+  { id: "blind-signing", label: "Blind signing request", severity: "high",
+    re: /\b(sign (?:the|this) (?:typed data|permit|message) to (?:claim|activate|verify)|blind sign|sign without (?:reading|reviewing))\b/i },
   { id: "download-risk", label: "Risky download", severity: "medium",
     re: /\b(download (?:the|our) (?:apk|app|extension|software)|install (?:the|our) (?:apk|extension|app)|\.apk\b|\.exe\b|sideload)\b/i },
 ];
@@ -203,6 +207,27 @@ export function connectionProfile(text) {
   return { methods, advice };
 }
 
+// Wallet-connect safety: what connecting/signing here could drain.
+export function walletSafety(text, pageFlags) {
+  const ids = new Set(pageFlags.filter((f) => f.status === "detected").map((f) => f.id));
+  const dangers = [];
+  if (ids.has("drain-risk")) dangers.push("Drain pattern detected: never import a seed phrase/private key, never pay a fee to claim, never send crypto to verify.");
+  if (ids.has("wallet-permission")) dangers.push("Broad permission detected: unlimited approval or set-approval-for-all can let a contract move your tokens later.");
+  if (ids.has("blind-signing")) dangers.push("Blind signing detected: a signed permit/message can authorize transfers without a normal transaction popup.");
+  if (ids.has("wallet-risk")) dangers.push("Wallet connect/sign requested: check the exact site domain and what the wallet popup asks before approving.");
+  const level = dangers.some((d) => d.startsWith("Drain") || d.startsWith("Broad") || d.startsWith("Blind"))
+    ? "HIGH RISK — do not connect your main wallet"
+    : dangers.length ? "CAUTION — burner wallet only"
+    : "No wallet danger detected in page text (not a guarantee)";
+  return { level, dangers,
+    checklist: [
+      "Use a fresh burner wallet with no main funds for unknown pages.",
+      "Read the wallet popup: spender, amount, and chain must match what you expect.",
+      "Reject unlimited approvals; approve the smallest amount, then revoke after use.",
+      "Never type seed phrase/private key/OTP into any page, ever.",
+    ] };
+}
+
 export function deadlineMentions(text) {
   return cleanLines(text)
     .filter((l) => /\b(deadline|ends? (?:on|at)|closes? (?:on|at)|expires? (?:on|at)|until \d|by \d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(l))
@@ -216,7 +241,7 @@ export function analyzeText(text, meta = {}) {
   const checklist = quests.filter((q) => q.verdict === "do")
     .sort((a, b) => a.estMinutes - b.estMinutes);
   const skipped = quests.filter((q) => q.verdict !== "do");
-  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text), connection: connectionProfile(text) };
+  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text), connection: connectionProfile(text), wallet: walletSafety(text, pageFlags) };
 }
 
 export function toMarkdown(r) {
@@ -239,6 +264,7 @@ export function toMarkdown(r) {
     ...(r.moneyAtRisk && r.moneyAtRisk.length ? [`Money the flagged tasks ask for: ${r.moneyAtRisk.join(", ")}`, ``] : []),
     ...(r.deadlines && r.deadlines.length ? [`Deadline mentions: ${r.deadlines.join(" | ")}`, ``] : []),
     ...(r.connection ? [`## Connection safety`, ...(r.connection.methods.length ? r.connection.methods.map((m) => `- Login: ${m.label} — "${m.evidence}"`) : ["- Login method: not detected in page text"]), `- ${r.connection.advice}`, ``] : []),
+    ...(r.wallet ? [`## Wallet safety: ${r.wallet.level}`, ...r.wallet.dangers.map((d) => `- ${d}`), ...r.wallet.checklist.map((c) => `- Safe-connect: ${c}`), ``] : []),
     `## Page-level trap scan`,
     ...r.pageFlags.map((f) => `- ${f.label}: ${f.status}${f.evidence ? ` — "${f.evidence}"` : ""}`),
     ``,
