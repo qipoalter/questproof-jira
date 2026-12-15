@@ -122,15 +122,17 @@ function App() {
           <Heading as="h4">Page-level trap scan</Heading>
           {r.pageFlags.map((f) => (
             <Box key={f.id}>
-              <Inline space="space.100" alignBlock="center">
-                <Lozenge appearance={f.status === "detected" ? "removed" : "default"}>
-                  {f.status}
-                </Lozenge>
+              <Stack space="space.050">
+                <Inline space="space.100" alignBlock="center">
+                  <Lozenge appearance={f.status === "detected" ? "removed" : "success"}>
+                    {f.status === "detected" ? "TRAP" : "clear"}
+                  </Lozenge>
+                  <Text>{f.label}</Text>
+                </Inline>
                 <Text>
-                  {f.label}
-                  {f.evidence ? ` — evidence: "${f.evidence}"` : " — no evidence in the page text"}
+                  {f.evidence ? `Evidence: "${f.evidence}"` : "Not detected — no evidence in the page text."}
                 </Text>
-              </Inline>
+              </Stack>
             </Box>
           ))}
 
@@ -146,12 +148,15 @@ function App() {
           {r.skipped.length === 0 && <Text>Nothing flagged. Still re-check before connecting a wallet.</Text>}
           {r.skipped.map((q, i) => (
             <Box key={i}>
-              <Inline space="space.100" alignBlock="center">
-                <Lozenge appearance={QUEST_APPEARANCE[q.verdict]}>{QUEST_LABEL[q.verdict]}</Lozenge>
+              <Stack space="space.050">
+                <Inline space="space.100" alignBlock="center">
+                  <Lozenge appearance={QUEST_APPEARANCE[q.verdict]}>{QUEST_LABEL[q.verdict]}</Lozenge>
+                  <Text>{q.flags.map((f) => f.label).join(", ")}</Text>
+                </Inline>
                 <Text>
-                  {q.name} — {q.flags.map((f) => f.label).join(", ")} · evidence: "{q.evidence}"
+                  {q.name} · evidence: "{q.evidence}"
                 </Text>
-              </Inline>
+              </Stack>
             </Box>
           ))}
 
