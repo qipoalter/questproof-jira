@@ -21,7 +21,7 @@ jobs:
           npx forge whoami --non-interactive
           npx forge developer-spaces create qipoalter --non-interactive || true
           if grep -q '00000000-0000-0000-0000-000000000000' manifest.yml; then
-            npx forge register "QuestProof for Jira" --personal --accept-terms --non-interactive
+            npx forge register "QuestProof for Jira" --developer-space-id 561897bb-1d71-4dbd-a86e-86f216f77841 --accept-terms --non-interactive
           fi
           grep -A2 '^app:' manifest.yml
           npx forge lint --non-interactive
