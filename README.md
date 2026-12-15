@@ -1,4 +1,4 @@
-# QuestProof for Jira
+# TrueMark for Jira — opportunity trap checker with evidence
 
 **Paste a quest page. Get proof of what's clean, what's a trap — inside the Jira issue.**
 
@@ -21,7 +21,7 @@ evidence: *do this, skip that, and here's the line from the page that proves it.
 
 ## How it works
 
-1. Open the **QuestProof** panel on a Jira issue (or the QuestProof global page).
+1. Open the **TrueMark** panel on a Jira issue (or the TrueMark global page).
    Quest links already in the issue description are detected and offered as
    one-click checks.
 2. Paste a quest page URL, or paste the quest list text (for login-walled pages).
@@ -56,13 +56,13 @@ No secrets, no API keys, no paid services.
   with paste-text fallback.
 - `src/lib/jira.js` — ADF text/link extraction and report-to-comment conversion.
 - `src/lib/rovo.js` — pure Rovo action logic (same engine, agent-shaped output).
-- `src/lib/analyze.js` — deterministic QuestProof engine (extraction, flags,
+- `src/lib/analyze.js` — deterministic TrueMark engine (extraction, flags,
   scoring, markdown). `src/lib/html.js` — dependency-free HTML-to-text + URL guard.
 - `test/` + `fixtures/` — node:test suite over clean/trap fixtures.
 
 ## Rovo agent
 
-Ask **QuestProof** in Rovo: *"Check this quest page for traps"* and give it a
+Ask **TrueMark** in Rovo: *"Check this quest page for traps"* and give it a
 URL or paste the quest list. The agent calls the `check-quest` action and
 answers with the verdict first, the clean checklist, and every flagged quest
 with its quoted evidence — never the word "safe" for undetected risk, and
@@ -87,13 +87,13 @@ forge deploy
 forge install-app               # pick your Jira Cloud site (free developer site works)
 ```
 
-Then open any Jira issue → Apps → **QuestProof — quest trap check**, and try the
+Then open any Jira issue → Apps → **TrueMark — quest trap check**, and try the
 two demo buttons first. A free Atlassian Cloud developer license/site is enough;
 no payment method is required for Forge development.
 
 ## Prior work & AI assistance disclosure
 
-- The QuestProof analysis engine (`src/lib/analyze.js`) was first built on
+- The TrueMark analysis engine (`src/lib/analyze.js`) was first built on
   **15 December 2026** as a standalone web prototype, during the Codegeist 2026
   submission period (27 Oct – 22 Dec 2026). This Forge app — manifest, Jira
   issue panel + global page, UI Kit frontend, resolver, server-side fetch with
