@@ -1,6 +1,12 @@
 name: Deploy QuestProof to Forge
 on:
   workflow_dispatch:
+    inputs:
+      environment:
+        description: Forge environment
+        type: choice
+        options: [development, production]
+        default: development
 permissions:
   contents: write
 jobs:
@@ -26,8 +32,8 @@ jobs:
           fi
           grep -A2 '^app:' manifest.yml
           npx forge lint --non-interactive
-          npx forge deploy --non-interactive
-          npx forge install --site qipoalter.atlassian.net --product Jira --environment development --confirm-scopes --upgrade --non-interactive
+          npx forge deploy --environment ${{ inputs.environment }} --non-interactive
+          npx forge install --site qipoalter.atlassian.net --product Jira --environment ${{ inputs.environment }} --confirm-scopes --upgrade --non-interactive
       - name: Persist registered app id in manifest
         run: |
           if ! git diff --quiet manifest.yml; then
