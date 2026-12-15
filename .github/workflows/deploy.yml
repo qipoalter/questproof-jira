@@ -5,7 +5,7 @@ on:
       environment:
         description: Forge environment
         type: choice
-        options: [development, production]
+        options: [development, production, demo]
         default: development
 permissions:
   contents: write
