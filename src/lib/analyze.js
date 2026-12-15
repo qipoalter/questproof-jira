@@ -1,45 +1,47 @@
 // TrueMark deterministic rules engine.
-// Honesty rules: every risk flag carries a quoted evidence snippet from the
-// page text. No evidence => "not detected", never "safe".
+// Honesty rules: every problem shows the exact words from the page.
+// No sign in the text => "not detected", never a promise that a page is safe.
+// User-facing result words are plain: CLEAN / BE CAREFUL / AVOID.
+// Internal verdict codes (GO/CAUTION/SKIP) stay only for logic/tests.
 
 const RISK_PATTERNS = [
-  { id: "deposit", label: "Deposit required", severity: "high",
+  { id: "deposit", label: "Asks for a deposit", severity: "high",
     re: /\b(deposit|stake|staking|lock(?:ing)? (?:up )?(?:funds|tokens?|usdt|eth|sol)|fund your (?:wallet|account)|minimum (?:deposit|balance)|top ?up)\b/i },
-  { id: "paid", label: "Payment required", severity: "high",
+  { id: "paid", label: "Asks you to pay", severity: "high",
     re: /\b(pay(?:ment)? (?:of|fee|\$)|purchase|buy (?:the|a|an|tokens?)|paid (?:plan|subscription|tier)|subscription fee|mint price|entry fee|\$\s?\d+(?:\.\d+)?\s*(?:fee|to (?:join|enter|unlock)))\b/i },
-  { id: "kyc", label: "Identity KYC required", severity: "high",
+  { id: "kyc", label: "Asks for identity documents", severity: "high",
     re: /\b(kyc|identity verification|verify your identity|passport|government(?:-issued)? id|driver'?s license|selfie verification|facial recognition)\b/i },
-  { id: "wallet-risk", label: "Risky wallet action", severity: "medium",
+  { id: "wallet-risk", label: "Asks you to connect or sign with your wallet", severity: "medium",
     re: /\b(connect (?:your )?wallet|sign (?:the|a) (?:transaction|message)|approve (?:the )?(?:contract|spending|token)|seed phrase|private key|import your wallet)\b/i },
-  { id: "share-spam", label: "Share / spam task", severity: "low",
+  { id: "share-spam", label: "Asks you to share or spam", severity: "low",
     re: /\b(share (?:on|to) (?:x|twitter|telegram)|retweet|repost|quote (?:tweet|post)|spam|post about us)\b/i },
-  { id: "referral-only", label: "Referral-gated reward", severity: "medium",
+  { id: "referral-only", label: "Reward only after inviting friends", severity: "medium",
     re: /\b(invite (?:\d+ )?friends?|refer (?:\d+ )?friends?|referral (?:required|only|link)|recruit)\b/i },
-  { id: "upfront-fee", label: "Upfront / processing fee", severity: "high",
+  { id: "upfront-fee", label: "Asks for a fee before you start", severity: "high",
     re: /\b(processing fee|activation fee|application fee|registration fee|handling fee|pay (?:a )?(?:small )?fee|gift cards?|wire transfer|crypto payment only)\b/i },
-  { id: "guaranteed-return", label: "Guaranteed-return claim", severity: "medium",
+  { id: "guaranteed-return", label: "Promises guaranteed rewards", severity: "medium",
     re: /\b(guaranteed (?:returns?|profit|income|rewards?)|risk[- ]free (?:profit|returns?)|double your (?:money|points|investment)|\d+x (?:returns?|profit))\b/i },
-  { id: "urgency", label: "Urgency / pressure tactic", severity: "low",
+  { id: "urgency", label: "Pushes you to hurry", severity: "low",
     re: /\b(act now|limited (?:time|spots?|slots?)|only \d+ (?:spots?|slots?|left)|offer expires|last chance|hurry)\b/i },
-  { id: "off-platform", label: "Move off-platform", severity: "medium",
+  { id: "off-platform", label: "Asks you to move to another chat app", severity: "medium",
     re: /\b(contact (?:us|me) (?:on|via) (?:whatsapp|telegram|signal)|message (?:us|me) on (?:whatsapp|telegram)|continue (?:on|via) (?:whatsapp|telegram)|dm (?:us|me) (?:on|to))\b/i },
-  { id: "document-request", label: "Sensitive document request", severity: "high",
+  { id: "document-request", label: "Asks for sensitive documents", severity: "high",
     re: /\b(bank statements?|tax (?:id|identification)|company registration (?:documents?|certificate)|utility bill|proof of address|upload your (?:passport|id|documents?))\b/i },
-  { id: "subscription-trap", label: "Subscription / card trap", severity: "medium",
+  { id: "subscription-trap", label: "Subscription or card trap", severity: "medium",
     re: /\b(auto[- ]?renew|card required (?:for|to start)|free trial.*(?:card|payment)|cancel anytime.*(?:fee|charge)|recurring (?:charge|billing))\b/i },
-  { id: "credential-request", label: "Password / credential request", severity: "high",
+  { id: "credential-request", label: "Asks for your password or code", severity: "high",
     re: /\b(enter your (?:password|pin|otp|verification code)|share your (?:password|otp|code)|login with your (?:bank|email) password|send (?:us )?your (?:password|otp|code))\b/i },
-  { id: "wallet-permission", label: "Broad wallet permission", severity: "high",
+  { id: "wallet-permission", label: "Asks for broad wallet permission", severity: "high",
     re: /\b(approve (?:unlimited|spending|all tokens?)|unlimited (?:approval|allowance|spending)|set approval for all|sign (?:a )?blank|permit2|delegate (?:your )?wallet)\b/i },
-  { id: "data-collection", label: "Personal data collection", severity: "medium",
+  { id: "data-collection", label: "Collects personal data", severity: "medium",
     re: /\b(collect (?:your )?personal (?:data|information)|share your data with (?:partners|third parties)|sell (?:your )?data|track(?:ing)? (?:cookies|pixels)|access your (?:contacts|files|photos|location))\b/i },
-  { id: "permission-request", label: "Device permission request", severity: "medium",
+  { id: "permission-request", label: "Asks for device permission", severity: "medium",
     re: /\b(allow (?:access to )?(?:your )?(?:camera|microphone|contacts|files|location|notifications)|enable (?:camera|microphone|location) access|grant (?:all )?permissions?)\b/i },
-  { id: "drain-risk", label: "Wallet drain pattern", severity: "high",
+  { id: "drain-risk", label: "Wallet-drain pattern", severity: "high",
     re: /\b(import your (?:wallet|seed)|enter your (?:seed phrase|private key|recovery phrase)|validate your wallet|sync your wallet|rectify|claim (?:your )?(?:airdrop|reward) by (?:connecting|signing)|pay (?:a )?(?:gas|claim) fee to (?:claim|receive)|send (?:eth|sol|usdt) to (?:verify|activate|claim))\b/i },
-  { id: "blind-signing", label: "Blind signing request", severity: "high",
+  { id: "blind-signing", label: "Asks you to sign without reading", severity: "high",
     re: /\b(sign (?:the|this) (?:typed data|permit|message) to (?:claim|activate|verify)|blind sign|sign without (?:reading|reviewing))\b/i },
-  { id: "download-risk", label: "Risky download", severity: "medium",
+  { id: "download-risk", label: "Asks you to download an app or file", severity: "medium",
     re: /\b(download (?:the|our) (?:apk|app|extension|software)|install (?:the|our) (?:apk|extension|app)|\.apk\b|\.exe\b|sideload)\b/i },
 ];
 
@@ -147,31 +149,31 @@ export function score(quests, pageFlags, policy = "free-only") {
   let verdict, reason;
   if (quests.length === 0) {
     verdict = "CAUTION";
-    reason = "No structured quests could be extracted from this page text. Paste the quest list text manually to re-check.";
+    reason = "We could not find clear tasks in this text. Paste the task list itself and check again.";
   } else if (doable.length === 0) {
     verdict = "SKIP";
-    reason = "Every extracted quest carries a risk flag; none can be done free and clean.";
+    reason = "Every task we found has a problem. None of them can be done free and clean.";
   } else if (highFlags.length > 0 && doable.length < quests.length / 2) {
     verdict = "SKIP";
-    reason = `Page-level trap detected (${highFlags.map((f) => f.label).join(", ")}) and fewer than half the quests are clean.`;
+    reason = `This page has serious problems (${highFlags.map((f) => f.label.toLowerCase()).join(", ")}) and fewer than half its tasks are clean.`;
   } else if (policy === "strict" && pageFlags.some((f) => f.status === "detected")) {
     verdict = "SKIP";
-    reason = "Strict team policy: any detected trap flag fails the page, even when some tasks are clean.";
+    reason = "Your team rule is strict: any problem found means avoid this page, even if some tasks look clean.";
   } else if (policy === "balanced" && highFlags.length === 0) {
     verdict = caution.length ? "CAUTION" : "GO";
-    reason = caution.length ? "Balanced policy: no high-severity trap; review caution tasks before committing." : "Balanced policy: no trap detected in the page text.";
+    reason = caution.length ? "No serious problem was found, but check the yellow tasks before you commit." : "No problem was found in the page text.";
   } else if (highFlags.length > 0 || caution.length > doable.length) {
     verdict = "CAUTION";
-    reason = "Some quests are clean, but trap flags are present. Do only the checklist below, skip the flagged quests.";
+    reason = "Some tasks are clean, but problems are present. Do only the clean list below and avoid the rest.";
   } else {
     verdict = "GO";
-    reason = "No high-severity trap detected in the page text and most quests are clean. 'Not detected' is not a guarantee — re-check before connecting a wallet.";
+    reason = "No serious problem was found in the page text and most tasks are clean. That is not a promise the page is safe — check again before connecting a wallet.";
   }
   return {
-    verdict, reason,
+    verdict, result: verdict === "GO" ? "CLEAN" : verdict === "SKIP" ? "AVOID" : "BE CAREFUL", reason,
     counts: { total: quests.length, do: doable.length, caution: caution.length, skip: skip.length },
     totalMinutes, doableMinutes, rewardsStated,
-    thresholds: "SKIP if 0 clean quests, or a high-severity trap is detected and <50% of quests are clean. CAUTION if any high trap is detected or caution quests outnumber clean ones. Otherwise GO.",
+    thresholds: "AVOID when no task is clean, or serious problems are found and fewer than half the tasks are clean. BE CAREFUL when a serious problem is found or yellow tasks outnumber clean ones. Otherwise CLEAN.",
   };
 }
 
@@ -202,8 +204,8 @@ export function connectionProfile(text) {
   ];
   for (const [label, re] of checks) { const e = find(re); if (e) methods.push({ label, evidence: e }); }
   const advice = methods.length
-    ? "Prefer official OAuth (Google/Apple) or email code over typing a password into an unknown page. Never share OTP codes, passwords, seed phrases, or approve unlimited wallet spending."
-    : "No login method detected in the page text. If the page asks you to log in, prefer official OAuth or email code, and never share OTP codes, passwords, or seed phrases.";
+    ? "Prefer the official Google/Apple button or an email code over typing a password into an unknown page. Never share one-time codes, passwords, or seed phrases, and never approve unlimited wallet spending."
+    : "No login method was found in the page text. If the page asks you to log in, prefer the official Google/Apple button or an email code, and never share one-time codes, passwords, or seed phrases.";
   return { methods, advice };
 }
 
@@ -211,14 +213,14 @@ export function connectionProfile(text) {
 export function walletSafety(text, pageFlags) {
   const ids = new Set(pageFlags.filter((f) => f.status === "detected").map((f) => f.id));
   const dangers = [];
-  if (ids.has("drain-risk")) dangers.push("Drain pattern detected: never import a seed phrase/private key, never pay a fee to claim, never send crypto to verify.");
-  if (ids.has("wallet-permission")) dangers.push("Broad permission detected: unlimited approval or set-approval-for-all can let a contract move your tokens later.");
-  if (ids.has("blind-signing")) dangers.push("Blind signing detected: a signed permit/message can authorize transfers without a normal transaction popup.");
-  if (ids.has("wallet-risk")) dangers.push("Wallet connect/sign requested: check the exact site domain and what the wallet popup asks before approving.");
+  if (ids.has("drain-risk")) dangers.push("Wallet-drain pattern found: never import a seed phrase or private key, never pay a fee to claim, and never send crypto to verify.");
+  if (ids.has("wallet-permission")) dangers.push("Broad permission found: unlimited approval can let a contract move your tokens later.");
+  if (ids.has("blind-signing")) dangers.push("Blind signing found: signing a permit or message can allow transfers without a normal transaction popup.");
+  if (ids.has("wallet-risk")) dangers.push("The page asks you to connect or sign: check the exact domain and read the wallet popup before approving.");
   const level = dangers.some((d) => d.startsWith("Drain") || d.startsWith("Broad") || d.startsWith("Blind"))
     ? "HIGH RISK — do not connect your main wallet"
-    : dangers.length ? "CAUTION — burner wallet only"
-    : "No wallet danger detected in page text (not a guarantee)";
+    : dangers.length ? "BE CAREFUL — use a throwaway wallet only"
+    : "No wallet danger found in the page text (not a promise)";
   return { level, dangers,
     checklist: [
       "Use a fresh burner wallet with no main funds for unknown pages.",
@@ -246,7 +248,7 @@ export function trustProfile(text) {
   });
   const stated = signals.filter((x) => x.status === "stated").length;
   return { signals, stated, total: signals.length,
-    note: "A new website or small portfolio is not proof of a scam, and an old one is not proof of safety. Judge by trap evidence plus transparency: who is behind it, can you contact them, are terms/docs/audits public, and does it ask for money, documents, or wallet permissions before delivering value?" };
+    note: "A new website is not proof of a scam, and an old one is not proof of safety. Look at the problems above plus who is behind it: can you contact them, are terms and documents public, and does it ask for money, documents, or wallet permission before giving you anything?" };
 }
 
 const BRANDS = [["binance","binance.com"],["coinbase","coinbase.com"],["metamask","metamask.io"],["opensea","opensea.io"],["uniswap","uniswap.org"],["pancakeswap","pancakeswap.finance"],["ledger","ledger.com"],["trezor","trezor.io"],["phantom","phantom.app"],["trustwallet","trustwallet.com"],["galxe","galxe.com"],["zealy","zealy.io"],["atlassian","atlassian.com"],["jira","atlassian.com"],["google","google.com"],["paypal","paypal.com"]];
@@ -286,10 +288,10 @@ export function trustStrength(pageFlags, trust, wallet) {
   let score = 55; const parts = ["Base 55"];
   const sev = { high: -12, medium: -6, low: -3 };
   for (const f of pageFlags.filter((x) => x.status === "detected")) { score += sev[f.severity] || -3; parts.push(`${f.label} ${sev[f.severity] || -3}`); }
-  const bonus = trust.stated * 5; score += bonus; if (bonus) parts.push(`Transparency signals +${bonus}`);
+  const bonus = trust.stated * 5; score += bonus; if (bonus) parts.push(`Openness signals +${bonus}`);
   if (wallet.level.startsWith("HIGH")) { score -= 15; parts.push("Wallet HIGH RISK -15"); }
   score = Math.max(0, Math.min(100, score));
-  return { score, parts, label: score >= 75 ? "Strong" : score >= 50 ? "Mixed" : score >= 30 ? "Weak" : "Very weak" };
+  return { score, parts, label: score >= 75 ? "strong" : score >= 50 ? "mixed" : score >= 30 ? "weak" : "very weak" };
 }
 
 export function contractProfile(text) {
@@ -328,33 +330,33 @@ export function toMarkdown(r) {
   const lines = [
     `# TrueMark report — ${r.title || r.source || "pasted text"}`,
     ``,
-    `**Verdict: ${r.score.verdict}** — ${r.score.reason}`,
-    `Quests: ${r.score.counts.total} total · ${r.score.counts.do} clean · ${r.score.counts.caution} caution · ${r.score.counts.skip} skip · ~${r.score.doableMinutes} min for clean quests`,
+    `**Result: ${r.score.result || r.score.verdict}** — ${r.score.reason}`,
+    `Tasks: ${r.score.counts.total} total · ${r.score.counts.do} clean · ${r.score.counts.caution} be careful · ${r.score.counts.skip} avoid · about ${r.score.doableMinutes} min for the clean tasks`,
     ``,
-    `## Checklist (clean quests, fastest first)`,
+    `## Clean tasks you can do (fastest first)`,
     ...(r.checklist.length
       ? r.checklist.map((q) => `- [ ] ${q.name} (${q.platform}, ~${q.estMinutes} min, reward: ${q.reward || "not stated"})`)
       : ["- (none)"]),
     ``,
-    `## Skip / caution`,
+    `## Avoid / be careful — problems found`,
     ...(r.skipped.length
-      ? r.skipped.map((q) => `- ${q.name} — ${q.flags.map((f) => f.label).join(", ")} · evidence: "${q.evidence}"`)
+      ? r.skipped.map((q) => `- ${q.name} — ${q.flags.map((f) => f.label).join(", ")} · exact words: "${q.evidence}"`)
       : ["- (none)"]),
     ``,
-    ...(r.moneyAtRisk && r.moneyAtRisk.length ? [`Money the flagged tasks ask for: ${r.moneyAtRisk.join(", ")}`, ``] : []),
+    ...(r.moneyAtRisk && r.moneyAtRisk.length ? [`Money these tasks ask for: ${r.moneyAtRisk.join(", ")}`, ``] : []),
     ...(r.deadlines && r.deadlines.length ? [`Deadline mentions: ${r.deadlines.join(" | ")}`, ``] : []),
-    ...(r.connection ? [`## Connection safety`, ...(r.connection.methods.length ? r.connection.methods.map((m) => `- Login: ${m.label} — "${m.evidence}"`) : ["- Login method: not detected in page text"]), `- ${r.connection.advice}`, ``] : []),
-    ...(r.wallet ? [`## Wallet safety: ${r.wallet.level}`, ...r.wallet.dangers.map((d) => `- ${d}`), ...r.wallet.checklist.map((c) => `- Safe-connect: ${c}`), ``] : []),
-    ...(r.trust ? [`## Trust signals (${r.trust.stated}/${r.trust.total} stated)`, ...r.trust.signals.map((x) => `- ${x.label}: ${x.status}${x.evidence ? ` — "${x.evidence}"` : ""}`), `- ${r.trust.note}`, ``] : []),
-    ...(r.strength ? [`## Trust Strength: ${r.strength.score}/100 (${r.strength.label})`, `- Breakdown: ${r.strength.parts.join(" · ")}`, ``] : []),
-    ...(r.domain ? [`## Domain check: ${r.domain.host || "pasted text"}`, ...(r.domain.warnings.length ? r.domain.warnings.map((w) => `- ${w}`) : ["- No clone-domain pattern detected (not a guarantee)."]), ``] : []),
-    ...(r.origin ? [`## Origin & linked socials`, ...(r.origin.socials.length ? r.origin.socials.map((x) => `- ${x}`) : ["- No linked socials found in page text"]), `- ${r.origin.note}`, `- ${r.origin.countryNote}`, ``] : []),
-    ...(r.contracts ? [`## Contracts mentioned`, `- ${r.contracts.note}`, ...r.contracts.evm.map((a) => `- EVM ${a}`), ``] : []),
-    ...(r.promises && r.promises.length ? [`## Promise timeline`, ...r.promises.map((x) => `- ${x}`), ``] : []),
-    `## Page-level trap scan`,
+    ...(r.connection ? [`## How this page asks you to log in`, ...(r.connection.methods.length ? r.connection.methods.map((m) => `- Login: ${m.label} — "${m.evidence}"`) : ["- Login method: not found in the page text"]), `- ${r.connection.advice}`, ``] : []),
+    ...(r.wallet ? [`## Wallet danger: ${r.wallet.level}`, ...r.wallet.dangers.map((d) => `- ${d}`), ...r.wallet.checklist.map((c) => `- Stay safe: ${c}`), ``] : []),
+    ...(r.trust ? [`## Who is behind this page (${r.trust.stated}/${r.trust.total} stated)`, ...r.trust.signals.map((x) => `- ${x.label}: ${x.status}${x.evidence ? ` — "${x.evidence}"` : ""}`), `- ${r.trust.note}`, ``] : []),
+    ...(r.strength ? [`## How much to trust this page: ${r.strength.score}/100 (${r.strength.label})`, `- Why this score: ${r.strength.parts.join(" · ")}`, ``] : []),
+    ...(r.domain ? [`## Domain check: ${r.domain.host || "pasted text"}`, ...(r.domain.warnings.length ? r.domain.warnings.map((w) => `- ${w}`) : ["- No clone-domain pattern found (not a promise)."]), ``] : []),
+    ...(r.origin ? [`## Where it comes from and linked socials`, ...(r.origin.socials.length ? r.origin.socials.map((x) => `- ${x}`) : ["- No linked socials found in page text"]), `- ${r.origin.note}`, `- ${r.origin.countryNote}`, ``] : []),
+    ...(r.contracts ? [`## Wallet or contract addresses mentioned`, `- ${r.contracts.note}`, ...r.contracts.evm.map((a) => `- EVM ${a}`), ``] : []),
+    ...(r.promises && r.promises.length ? [`## Dates and promises mentioned`, ...r.promises.map((x) => `- ${x}`), ``] : []),
+    `## What we checked on this page`,
     ...r.pageFlags.map((f) => `- ${f.label}: ${f.status}${f.evidence ? ` — "${f.evidence}"` : ""}`),
     ``,
-    `_Engine: ${r.engine || "deterministic rules"}. "Not detected" means no evidence in the page text, not a safety guarantee._`,
+    `_Checked with clear rules, not a guess. "Not detected" means we found no sign of it in the text. It is never a promise that a page is safe._`,
   ];
   return lines.join("\n");
 }
