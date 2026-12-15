@@ -228,6 +228,27 @@ export function walletSafety(text, pageFlags) {
     ] };
 }
 
+// Trust signals: a new site is not automatically a scam. Show what
+// transparency evidence exists; absence is "not stated", never proof of fraud.
+export function trustProfile(text) {
+  const lines = cleanLines(text);
+  const checks = [
+    ["Team / company named", /\b(our team|founded by|team members?|about us|company)\b/i],
+    ["Contact channel stated", /\b(contact (?:us|support)|support@|help cent(?:er|re))\b/i],
+    ["Docs / whitepaper", /\b(documentation|whitepaper|docs\.|developer docs|roadmap)\b/i],
+    ["Terms / privacy linked", /\b(terms of service|privacy policy|terms and conditions)\b/i],
+    ["Audit / security review", /\b(audited by|security audit|audit report|bug bounty)\b/i],
+    ["Contract / source public", /\b(open source|github\.com|verified contract|contract address)\b/i],
+  ];
+  const signals = checks.map(([label, re]) => {
+    const e = lines.find((l) => re.test(l)) || null;
+    return { label, status: e ? "stated" : "not stated", evidence: e };
+  });
+  const stated = signals.filter((x) => x.status === "stated").length;
+  return { signals, stated, total: signals.length,
+    note: "A new website or small portfolio is not proof of a scam, and an old one is not proof of safety. Judge by trap evidence plus transparency: who is behind it, can you contact them, are terms/docs/audits public, and does it ask for money, documents, or wallet permissions before delivering value?" };
+}
+
 export function deadlineMentions(text) {
   return cleanLines(text)
     .filter((l) => /\b(deadline|ends? (?:on|at)|closes? (?:on|at)|expires? (?:on|at)|until \d|by \d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))/i.test(l))
@@ -241,7 +262,7 @@ export function analyzeText(text, meta = {}) {
   const checklist = quests.filter((q) => q.verdict === "do")
     .sort((a, b) => a.estMinutes - b.estMinutes);
   const skipped = quests.filter((q) => q.verdict !== "do");
-  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text), connection: connectionProfile(text), wallet: walletSafety(text, pageFlags) };
+  return { ...meta, quests, pageFlags, score: s, checklist, skipped, moneyAtRisk: moneyAtRisk(quests), deadlines: deadlineMentions(text), connection: connectionProfile(text), wallet: walletSafety(text, pageFlags), trust: trustProfile(text) };
 }
 
 export function toMarkdown(r) {
@@ -265,6 +286,7 @@ export function toMarkdown(r) {
     ...(r.deadlines && r.deadlines.length ? [`Deadline mentions: ${r.deadlines.join(" | ")}`, ``] : []),
     ...(r.connection ? [`## Connection safety`, ...(r.connection.methods.length ? r.connection.methods.map((m) => `- Login: ${m.label} — "${m.evidence}"`) : ["- Login method: not detected in page text"]), `- ${r.connection.advice}`, ``] : []),
     ...(r.wallet ? [`## Wallet safety: ${r.wallet.level}`, ...r.wallet.dangers.map((d) => `- ${d}`), ...r.wallet.checklist.map((c) => `- Safe-connect: ${c}`), ``] : []),
+    ...(r.trust ? [`## Trust signals (${r.trust.stated}/${r.trust.total} stated)`, ...r.trust.signals.map((x) => `- ${x.label}: ${x.status}${x.evidence ? ` — "${x.evidence}"` : ""}`), `- ${r.trust.note}`, ``] : []),
     `## Page-level trap scan`,
     ...r.pageFlags.map((f) => `- ${f.label}: ${f.status}${f.evidence ? ` — "${f.evidence}"` : ""}`),
     ``,
