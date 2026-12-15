@@ -60,7 +60,7 @@ const EXAMPLES = {
 };
 
 function report(text, meta) {
-  const result = analyzeText(text, { ...meta, engine: "deterministic rules (QuestProof engine)" });
+  const result = analyzeText(text, { ...meta, engine: "deterministic rules (TrueMark engine)" });
   return { ok: true, result, markdown: toMarkdown(result) };
 }
 
@@ -84,7 +84,7 @@ resolver.define("analyze", async ({ payload }) => {
     let res;
     try {
       res = await fetch(check.url, {
-        headers: { "user-agent": "QuestProof-for-Jira/1.0 (+https://developer.atlassian.com/platform/forge/)" },
+        headers: { "user-agent": "TrueMark-for-Jira/1.0 (+https://developer.atlassian.com/platform/forge/)" },
       });
     } catch (e) {
       return {
@@ -95,7 +95,7 @@ resolver.define("analyze", async ({ payload }) => {
     if (!res.ok) {
       return {
         ok: false,
-        error: `The page answered HTTP ${res.status}. Paste the quest list text instead and QuestProof will check that.`,
+        error: `The page answered HTTP ${res.status}. Paste the quest list text instead and TrueMark will check that.`,
       };
     }
     const html = (await res.text()).slice(0, MAX_BYTES);
@@ -135,7 +135,7 @@ resolver.define("issueContext", async ({ context }) => {
 resolver.define("postReport", async ({ payload, context }) => {
   const issueKey = context?.extension?.issue?.key;
   const markdown = String(payload?.markdown || "").trim();
-  if (!issueKey) return { ok: false, error: "Open QuestProof from a Jira issue to post the report there." };
+  if (!issueKey) return { ok: false, error: "Open TrueMark from a Jira issue to post the report there." };
   if (!markdown) return { ok: false, error: "Run a check first, then post its report." };
   try {
     const res = await api.asUser().requestJira(route`/rest/api/3/issue/${issueKey}/comment`, {
@@ -154,7 +154,7 @@ resolver.define("postReport", async ({ payload, context }) => {
 resolver.define("createSubtasks", async ({ payload, context }) => {
   const issueKey = context?.extension?.issue?.key;
   const items = Array.isArray(payload?.items) ? payload.items.slice(0, 20) : [];
-  if (!issueKey) return { ok: false, error: "Open QuestProof from a Jira issue to create subtasks there." };
+  if (!issueKey) return { ok: false, error: "Open TrueMark from a Jira issue to create subtasks there." };
   if (!items.length) return { ok: false, error: "No clean checklist items to create." };
   const projectKey = issueKey.split("-")[0];
   let subtaskTypeId = null;
@@ -168,7 +168,7 @@ resolver.define("createSubtasks", async ({ payload, context }) => {
   } catch {}
   const created = [];
   for (const item of items) {
-    const summary = String(item.name || "QuestProof task").slice(0, 240);
+    const summary = String(item.name || "TrueMark task").slice(0, 240);
     const fields = { project: { key: projectKey }, parent: { key: issueKey }, summary,
       issuetype: subtaskTypeId ? { id: subtaskTypeId } : { name: "Subtask" } };
     const res = await api.asUser().requestJira(route`/rest/api/3/issue`, {
@@ -195,7 +195,7 @@ export async function checkQuest(payload) {
     if (!check.ok) return { ok: false, error: check.error };
     try {
       const res = await fetch(check.url, {
-        headers: { "user-agent": "QuestProof-for-Jira/1.0 (+https://developer.atlassian.com/platform/forge/)" },
+        headers: { "user-agent": "TrueMark-for-Jira/1.0 (+https://developer.atlassian.com/platform/forge/)" },
       });
       if (!res.ok) return { ok: false, error: `The page answered HTTP ${res.status}. Paste the quest list text instead.` };
       const html = (await res.text()).slice(0, MAX_BYTES);
@@ -206,5 +206,5 @@ export async function checkQuest(payload) {
       return { ok: false, error: `Could not fetch that page (${e.message}). Paste the quest list text instead.` };
     }
   }
-  return { ok: false, error: "Give QuestProof a quest page URL or the quest list text to check." };
+  return { ok: false, error: "Give TrueMark a quest page URL or the quest list text to check." };
 }
